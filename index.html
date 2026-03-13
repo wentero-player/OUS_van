@@ -1,0 +1,279 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OUS V3</title>
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --accent: #4facfe;
+            --bg: #010103;
+            --panel: rgba(10, 10, 25, 0.85);
+            --text: #ffffff;
+            --error: #ff0044;
+        }
+
+        .light-theme {
+            --primary: #ff0055;
+            --bg: #ffffff;
+            --panel: rgba(255, 255, 255, 0.95);
+            --text: #000000;
+        }
+
+        * { box-sizing: border-box; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.1); }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: var(--bg); color: var(--text);
+            font-family: 'Segoe UI', Tahoma, sans-serif; overflow: hidden;
+            perspective: 1200px;
+        }
+
+        /* Анимированный фон */
+        .bg-overlay {
+            position: fixed; inset: 0; z-index: -1;
+            background: radial-gradient(circle at center, #001020 0%, #000 100%);
+        }
+        .bg-overlay::before {
+            content: ''; position: absolute; width: 200%; height: 200%;
+            background-image: radial-gradient(var(--primary) 0.5px, transparent 0.5px);
+            background-size: 30px 30px; opacity: 0.1;
+            animation: bgScroll 30s linear infinite;
+        }
+        @keyframes bgScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+
+        /* ЗАГРУЗКА */
+        #loader {
+            position: fixed; inset: 0; background: #000; z-index: 10000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .orbit {
+            width: 80px; height: 80px; border: 1px solid var(--primary);
+            border-radius: 50%; position: relative;
+            animation: orbit 1.5s linear infinite; box-shadow: 0 0 20px var(--primary);
+        }
+        @keyframes orbit { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+
+        /* КОНТЕЙНЕР */
+        .app {
+            display: none; height: 100vh; width: 100%;
+            flex-direction: column; align-items: center; justify-content: center;
+            animation: appAppear 0.8s ease-out forwards;
+        }
+        @keyframes appAppear { 
+            from { opacity: 0; transform: scale(1.2) rotateX(15deg); filter: blur(10px); }
+            to { opacity: 1; transform: scale(1) rotateX(0); filter: blur(0); }
+        }
+
+        .glass-panel {
+            background: var(--panel);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(0, 242, 254, 0.2);
+            border-radius: 25px; padding: 25px;
+            width: 90%; max-width: 420px; /* Уменьшен размер */
+            box-shadow: 0 30px 60px rgba(0,0,0,0.7);
+            position: relative; transform-style: preserve-3d;
+        }
+
+        /* КНОПКИ */
+        .btn {
+            position: relative; width: 100%; padding: 12px; margin: 8px 0;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px; color: var(--text);
+            cursor: pointer; font-size: 13px; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 1.5px;
+            overflow: hidden;
+        }
+        .btn:hover:not(.disabled) {
+            background: var(--primary); color: #000;
+            transform: scale(1.03) translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 242, 254, 0.3);
+        }
+
+        /* ИНФОРМАЦИЯ */
+        .info-row {
+            opacity: 0; transform: translateX(-15px);
+            padding: 8px 12px; border-radius: 8px;
+            background: rgba(255,255,255,0.02); margin: 5px 0;
+            border-left: 3px solid var(--primary);
+            font-size: 13px;
+        }
+        @keyframes rowFly { to { opacity: 1; transform: translateX(0); } }
+
+        /* МОДАЛКИ */
+        .modal {
+            position: absolute; inset: 0; background: rgba(0,0,0,0.95);
+            border-radius: 25px; display: none; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 100;
+            padding: 25px; text-align: center;
+            animation: modalIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.2);
+        }
+        @keyframes modalIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal.active { display: flex; }
+
+        /* УСТАНОВКА ЯДРА */
+        #kernel-loading {
+            position: absolute; inset: 0; background: #000; z-index: 200;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            border-radius: 25px;
+        }
+        .danger-bar { width: 70%; height: 3px; background: #222; margin-top: 15px; position: relative; overflow: hidden; }
+        .danger-fill { width: 0%; height: 100%; background: var(--error); box-shadow: 0 0 10px var(--error); }
+
+        /* СБОЙ */
+        .system-dead { --primary: var(--error); animation: shake 0.1s infinite; }
+        @keyframes shake { 0%, 100% { transform: translate(0,0); } 25% { transform: translate(1px, 1px); } 75% { transform: translate(-1px, -1px); } }
+
+        /* СПИННЕР ЛЕЙС */
+        .hyper-spin { animation: spin3d 0.5s infinite linear !important; }
+        @keyframes spin3d { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+
+        /* БЕЛАЯ ТЕМА */
+        .light-theme * { text-shadow: 1px 1px 5px var(--primary); animation: lightGlitch 0.4s infinite; }
+        @keyframes lightGlitch { 0%, 100% { filter: blur(0); } 50% { filter: blur(1.5px); } }
+    </style>
+</head>
+<body id="b">
+    <div class="bg-overlay"></div>
+
+    <div id="loader">
+        <div class="orbit"></div>
+        <h2 style="letter-spacing: 8px; margin-top: 25px; font-weight: 200; font-size: 18px;">OSINT SYSTEM</h2>
+        <p id="l-status" style="color: var(--primary); font-family: monospace; font-size: 10px;"></p>
+    </div>
+
+    <div class="app" id="app">
+        <div id="dead-text" style="display:none; color:var(--error); font-size: 11px; font-weight:900; margin-bottom: 8px; text-transform: uppercase;">Ядро повреждено. Система заблокирована.</div>
+
+        <div class="glass-panel" id="panel">
+            <div id="s-main">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <h3 style="margin:0; font-weight:300; letter-spacing:2px; font-size: 16px;">Osint <span style="color:var(--primary); font-weight:800;">Ultimate</span></h3>
+                    <button class="btn" style="width:35px; height:35px; border-radius:50%; padding:0;" onclick="openM('m-info')">i</button>
+                </div>
+                <button class="btn f" onclick="showP('vara')">Поиск по Варе <span class="lk"></span></button>
+                <button class="btn f" onclick="showP('nastya')">Поиск по Насте <span class="lk"></span></button>
+                <button class="btn f" onclick="setS('s-set')">Настройки <span class="lk"></span></button>
+                <button class="btn f" onclick="openM('m-lays')">Лейс с сыром <span class="lk"></span></button>
+                <button class="btn" style="border-color: var(--error); color: var(--error); margin-top: 15px;" onclick="openM('m-kernel')">Протокол ядра</button>
+                <button class="btn" style="margin-top:20px; border:none; font-size:9px; opacity:0.3;" onclick="openM('m-ous')">Info OUS</button>
+            </div>
+
+            <div id="s-info" style="display:none;">
+                <h3 id="p-title" style="color:var(--primary); margin-bottom:15px; font-size: 16px;"></h3>
+                <div id="p-data" style="max-height:280px; overflow-y:auto;"></div>
+                <button class="btn" onclick="setS('s-main')" style="margin-top:15px; background:var(--primary); color:#000;">Назад</button>
+            </div>
+
+            <div id="s-set" style="display:none;">
+                <h3>Настройки UI</h3>
+                <button class="btn" onclick="setT('dark')">Dark Protocol</button>
+                <button class="btn" onclick="setT('light')">White Glitch</button>
+                <button class="btn" onclick="setS('s-main')" style="margin-top:15px; opacity:0.5;">Назад</button>
+            </div>
+
+            <div id="m-info" class="modal"><p>Интерфейс: OUS<br>Dev: Wentero<br>AI: Gemini</p><button class="btn" onclick="closeM()">OK</button></div>
+            <div id="m-ous" class="modal"><p style="font-size:12px;">Version: 3.0 NEXT GEN<br>Patch: 0.1.7</p><button class="btn" onclick="closeM()">Закрыть</button></div>
+            <div id="m-lays" class="modal"><h3>ЛЕЙС С СЫРОМ</h3><p style="font-size:12px;">Активировать хаос?</p><button class="btn" onclick="lays()">ДА</button><button class="btn" onclick="closeM()">НЕТ</button></div>
+            <div id="m-kernel" class="modal"><h3 style="color:var(--error)">ВНИМАНИЕ</h3><p style="font-size:11px;">Перезаписать ядро?</p>
+                <div style="display:flex; gap:10px; width:100%;"><button class="btn" style="background:var(--error);" onclick="startKernel()">ДА</button><button id="n-btn" class="btn" onclick="lockN()">НЕТ</button></div>
+            </div>
+
+            <div id="kernel-loading">
+                <h3 style="color:var(--error); letter-spacing:3px; font-size: 14px;">УСТАНОВКА...</h3>
+                <div class="danger-bar"><div id="d-fill" class="danger-fill"></div></div>
+                <p id="d-status" style="margin-top:10px; font-size:9px; font-family:monospace;"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Логика загрузки
+        const lStatus = document.getElementById('l-status');
+        const lTexts = ["Accessing Satellites...", "Bypassing Firewalls...", "Ready."];
+        let lIdx = 0;
+        const lInt = setInterval(() => { if(lIdx < lTexts.length) lStatus.innerText = lTexts[lIdx++]; }, 1500);
+
+        setTimeout(() => {
+            clearInterval(lInt);
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('app').style.display = 'flex';
+        }, 5000);
+
+        // Навигация
+        function setS(id) {
+            const p = document.getElementById('panel');
+            p.style.transform = 'rotateY(90deg)'; p.style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('s-main').style.display = 'none';
+                document.getElementById('s-info').style.display = 'none';
+                document.getElementById('s-set').style.display = 'none';
+                document.getElementById(id).style.display = 'block';
+                p.style.transform = 'rotateY(0deg)'; p.style.opacity = '1';
+            }, 300);
+        }
+
+        function openM(id) { document.getElementById(id).classList.add('active'); }
+        function closeM() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('active')); }
+
+        // Досье
+        const db = {
+            vara: { n: "Варвара", d: ["Имя: Варвара", "Фамилия: есть", "Мама/Папа: да", "Адрес: существует", "Школа: конечно", "IP: хз", "Телефон: есть", "Учебник по русскому: бывает", "Кредит на лейс с сыром: на 50 лет", "Квадрат: Д"] },
+            nastya: { n: "Настя", d: ["Имя: Настя", "Фамилия: существует", "Мама/папа: сирота", "Адрес: да", "IP: лень искать", "Телефон: да", "Учебник по биологии: Зелёный", "Кредит на бейби фокс: долго", "Буква: К"] }
+        };
+
+        function showP(id) {
+            const p = db[id];
+            document.getElementById('p-title').innerText = "ОБЪЕКТ: " + p.n;
+            const container = document.getElementById('p-data');
+            container.innerHTML = '';
+            setS('s-info');
+            p.d.forEach((text, i) => {
+                setTimeout(() => {
+                    const div = document.createElement('div');
+                    div.className = 'info-row'; div.innerText = text;
+                    div.style.animation = 'rowFly 0.5s forwards';
+                    container.appendChild(div);
+                }, i * 100);
+            });
+        }
+
+        function setT(t) { document.body.classList.toggle('light-theme', t === 'light'); }
+
+        function lockN() { const b = document.getElementById('n-btn'); b.style.background = 'var(--error)'; b.innerText = "LOCK"; }
+
+        function startKernel() {
+            closeM();
+            document.getElementById('kernel-loading').style.display = 'flex';
+            let prg = 0;
+            const fill = document.getElementById('d-fill');
+            const status = document.getElementById('d-status');
+            const iv = setInterval(() => {
+                prg++;
+                fill.style.width = prg + '%';
+                status.innerText = prg < 50 ? "Overwriting core..." : "Finalizing destruction...";
+                if(prg >= 100) {
+                    clearInterval(iv);
+                    document.getElementById('kernel-loading').style.display = 'none';
+                    document.body.classList.add('system-dead');
+                    document.getElementById('dead-text').style.display = 'block';
+                    document.querySelectorAll('.f').forEach(b => { b.style.opacity = '0.2'; b.onclick = null; b.innerHTML += " 🔒"; });
+                }
+            }, 100);
+        }
+
+        function lays() {
+            closeM(); document.getElementById('panel').classList.add('hyper-spin');
+            for(let i=0; i<25; i++) {
+                const t = document.createElement('div');
+                t.style.cssText = `position:fixed; color:red; font-weight:900; z-index:1000; left:${Math.random()*100}vw; top:${Math.random()*100}vh; animation:shake 0.1s infinite; font-size:12px;`;
+                t.innerText = "Чипсы Лейс с сыром";
+                document.body.appendChild(t);
+            }
+        }
+    </script>
+</body>
+</html>
